@@ -1,0 +1,34 @@
+name: BreakGuard Off-PC Scheduled Audit
+
+on:
+  schedule:
+    # 每日 UTC 00:00 與 12:00 自動執行（免費額度內被動巡檢）
+    - cron: '0 0,12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit-snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Run BreakGuard Denoised Snapshot Scan
+        env:
+          WEBHOOK_URL: ${{ secrets.BREAKGUARD_WEBHOOK_URL }}
+          WEBHOOK_MIN_SEVERITY: high
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ ! -f breakguard-snapshot.json ]; then
+            echo "No breakguard-snapshot.json committed yet; generating from sample workspace."
+            npm run snapshot -- --out breakguard-snapshot.json
+          fi
+          npm run scan-snapshot -- --file breakguard-snapshot.json

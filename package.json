@@ -1,0 +1,17 @@
+{
+  "name": "breakguard",
+  "version": "1.0.0",
+  "description": "Local workspace dependency risk radar and breaking-change denoiser",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "scan": "node src/cli.js scan",
+    "snapshot": "node src/cli.js snapshot",
+    "scan-snapshot": "node src/cli.js scan-snapshot",
+    "test": "node --test test/*.test.js"
+  },
+  "license": "MIT"
+}

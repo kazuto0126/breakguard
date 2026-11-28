@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-28T09:28:15.833Z",
+  "projects": [
+    {
+      "name": "sample-etl-pipeline",
+      "ecosystem": "PyPI",
+      "relativeHint": "data-worker",
+      "dependencies": [
+        {
+          "ecosystem": "PyPI",
+          "name": "urllib3",
+          "rawSpec": "==1.26.14",
+          "resolvedVersion": "1.26.14",
+          "depGroup": "runtime"
+        },
+        {
+          "ecosystem": "PyPI",
+          "name": "pydantic",
+          "rawSpec": "==1.10.13",
+          "resolvedVersion": "1.10.13",
+          "depGroup": "runtime"
+        },
+        {
+          "ecosystem": "PyPI",
+          "name": "idna",
+          "rawSpec": "==3.7",
+          "resolvedVersion": "3.7.0",
+          "depGroup": "runtime"
+        }
+      ]
+    },
+    {
+      "name": "sample-billing-service",
+      "ecosystem": "npm",
+      "relativeHint": "web-api",
+      "dependencies": [
+        {
+          "ecosystem": "npm",
+          "name": "lodash",
+          "rawSpec": "^4.17.20",
+          "resolvedVersion": "4.17.20",
+          "depGroup": "runtime"
+        },
+        {
+          "ecosystem": "npm",
+          "name": "request",
+          "rawSpec": "^2.88.2",
+          "resolvedVersion": "2.88.2",
+          "depGroup": "runtime"
+        },
+        {
+          "ecosystem": "npm",
+          "name": "chalk",
+          "rawSpec": "^4.1.2",
+          "resolvedVersion": "4.1.2",
+          "depGroup": "runtime"
+        },
+        {
+          "ecosystem": "npm",
+          "name": "fast-querystring",
+          "rawSpec": "^1.1.0",
+          "resolvedVersion": "1.1.1",
+          "depGroup": "runtime"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>BreakGuard | 本機依賴異動與降噪雷達</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="top-bar">
+    <div class="bar-inner">
+      <div class="brand-group">
+        <h1 class="app-title">BreakGuard</h1>
+        <span class="app-subtitle">本機專案依賴異動降噪雷達</span>
+      </div>
+      <div class="bar-actions">
+        <span id="runtime-badge" class="meta-pill">Node.js 執行中</span>
+        <button type="button" id="open-root-dialog-btn" class="btn-secondary">新增監控目錄</button>
+        <a href="/api/snapshot" class="btn-secondary" download="breakguard-snapshot.json">匯出雲端快照</a>
+        <button type="button" id="trigger-scan-btn" class="btn-primary">立即執行掃描</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout-container">
+    <section class="metrics-strip" aria-label="降噪與風險統計摘要">
+      <article class="metric-card">
+        <h2 class="metric-label">待處理風險信號</h2>
+        <p id="metric-open-total" class="metric-value">0</p>
+        <p id="metric-severity-breakdown" class="metric-note">嚴重 0 / 高風險 0 / 中度 0</p>
+      </article>
+      <article class="metric-card">
+        <h2 class="metric-label">最近一輪降噪成效</h2>
+        <p id="metric-noise-suppressed" class="metric-value">0</p>
+        <p id="metric-raw-updates" class="metric-note">筆無痛小版號更新已自動靜默</p>
+      </article>
+      <article class="metric-card">
+        <h2 class="metric-label">納管專案與依賴規模</h2>
+        <p id="metric-projects-deps" class="metric-value">0 / 0</p>
+        <p id="metric-last-scan" class="metric-note">尚未執行掃描</p>
+      </article>
+      <article class="metric-card">
+        <h2 class="metric-label">背景自動化狀態</h2>
+        <p id="metric-automation-mode" class="metric-value">待命</p>
+        <p id="metric-automation-detail" class="metric-note">檔案異動即時監聽 + 定期輪詢</p>
+      </article>
+    </section>
+
+    <section class="panel" aria-labelledby="signals-heading">
+      <div class="panel-header">
+        <div>
+          <h2 id="signals-heading" class="panel-title">結構化風險決策清單</h2>
+          <p class="panel-desc">僅列出安全漏洞、官方棄用、環境不相容與含破壞性變更之更新；常規安全 Patch/Minor 已自動過濾。</p>
+        </div>
+
+        <search class="filter-bar">
+          <label class="filter-field">
+            <span>狀態</span>
+            <select id="filter-status">
+              <option value="open" selected>待處理 (Open)</option>
+              <option value="acknowledged">已知悉 (Acknowledged)</option>
+              <option value="muted">已靜音 (Muted)</option>
+              <option value="all">全部顯示</option>
+            </select>
+          </label>
+          <label class="filter-field">
+            <span>風險等級</span>
+            <select id="filter-severity">
+              <option value="">所有等級</option>
+              <option value="critical">Critical (嚴重)</option>
+              <option value="high">High (高風險)</option>
+              <option value="medium">Medium (中度)</option>
+            </select>
+          </label>
+          <label class="filter-field">
+            <span>信號類別</span>
+            <select id="filter-category">
+              <option value="">所有類別</option>
+              <option value="vulnerability">安全漏洞 (OSV/CVE)</option>
+              <option value="deprecated">棄用或撤回 (Deprecated)</option>
+              <option value="engine_incompatible">執行環境不相容</option>
+              <option value="breaking_major">破壞性版本變更</option>
+              <option value="unmaintained">長期停滯維護</option>
+            </select>
+          </label>
+          <label class="filter-field">
+            <span>所屬專案</span>
+            <select id="filter-project">
+              <option value="">全部專案</option>
+            </select>
+          </label>
+        </search>
+      </div>
+
+      <p id="sort-status" role="status" class="visually-hidden"></p>
+
+      <div tabindex="0" role="region" aria-labelledby="signals-table-caption" class="table-wrapper scroller">
+        <table id="signals-table">
+          <caption id="signals-table-caption" class="visually-hidden">經過降噪篩選後的專案依賴風險信號表</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-type="text">
+                <button type="button" commandfor="signals-table" command="--sort">
+                  套件與所屬專案
+                  <span class="sort-indicator" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" data-type="number" aria-sort="descending">
+                <button type="button" commandfor="signals-table" command="--sort">
+                  風險等級
+                  <span class="sort-indicator" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" data-type="text">
+                <button type="button" commandfor="signals-table" command="--sort">
+                  類別
+                  <span class="sort-indicator" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" data-type="text">版本對照</th>
+              <th scope="col" data-type="text">摘要與行動建議</th>
+              <th scope="col">處置操作</th>
+            </tr>
+          </thead>
+          <tbody id="signals-tbody"></tbody>
+        </table>
+      </div>
+      <p id="signals-empty-hint" class="empty-state" hidden>目前篩選條件下沒有需要人工介入的風險信號。</p>
+    </section>
+
+    <div class="secondary-grid">
+      <section class="panel" aria-labelledby="roots-heading">
+        <div class="panel-header compact">
+          <div>
+            <h2 id="roots-heading" class="panel-title">納管本機工作區目錄</h2>
+            <p class="panel-desc">自動遞迴偵測目錄下所有 package.json、package-lock.json、pyproject.toml 與 requirements.txt。</p>
+          </div>
+        </div>
+        <ul id="roots-list" class="item-list"></ul>
+      </section>
+
+      <section class="panel" aria-labelledby="projects-heading">
+        <div class="panel-header compact">
+          <div>
+            <h2 id="projects-heading" class="panel-title">已識別專案清單</h2>
+            <p class="panel-desc">依待處理風險信號數排序，點擊專案可快速套用上方表格篩選。</p>
+          </div>
+        </div>
+        <ul id="projects-list" class="item-list"></ul>
+      </section>
+    </div>
+
+    <details class="panel disclosure-panel">
+      <summary class="disclosure-summary">檢視背景排程執行紀錄與離機雲端監控說明</summary>
+      <div class="disclosure-body">
+        <div class="history-section">
+          <h3>最近掃描紀錄</h3>
+          <ul id="runs-list" class="runs-list"></ul>
+        </div>
+        <div class="cloud-guide">
+          <h3>電腦關機持續追蹤（GitHub Actions 免費方案）</h3>
+          <p>若希望在個人電腦關機期間仍定期追蹤依賴漏洞與破壞性變更，請點擊右上角「匯出雲端快照」下載不含程式碼與機敏路徑的 <code>breakguard-snapshot.json</code>，提交至私有儲存庫並啟用內建的 <code>.github/workflows/scheduled-audit.yml</code> 排程工作流。</p>
+        </div>
+      </div>
+    </details>
+  </main>
+
+  <footer class="site-footer">
+    <span>BreakGuard Local Denoiser — 零雲端成本 SQLite 本機儲存架構</span>
+  </footer>
+
+  <dialog id="signal-dialog" closedby="any" aria-labelledby="dialog-title">
+    <div class="dialog-inner">
+      <header class="dialog-header">
+        <div>
+          <p id="dialog-meta" class="dialog-kicker"></p>
+          <h2 id="dialog-title" class="dialog-title">信號詳情</h2>
+        </div>
+        <form method="dialog">
+          <button type="submit" class="btn-secondary">關閉</button>
+        </form>
+      </header>
+
+      <div class="dialog-content">
+        <dl class="detail-grid">
+          <div>
+            <dt>所屬專案</dt>
+            <dd id="dialog-project"></dd>
+          </div>
+          <div>
+            <dt>清單路徑</dt>
+            <dd><code id="dialog-manifest"></code></dd>
+          </div>
+          <div>
+            <dt>目前鎖定版本</dt>
+            <dd><code id="dialog-current-ver"></code></dd>
+          </div>
+          <div>
+            <dt>建議目標 / 最新版本</dt>
+            <dd><code id="dialog-target-ver"></code></dd>
+          </div>
+        </dl>
+
+        <section class="detail-block" aria-labelledby="advice-heading">
+          <h3 id="advice-heading">結構化決策建議</h3>
+          <p id="dialog-advice" class="advice-box"></p>
+        </section>
+
+        <section class="detail-block" aria-labelledby="evidence-heading">
+          <h3 id="evidence-heading">提煉佐證與破壞性變更條目</h3>
+          <ul id="dialog-evidence" class="evidence-list"></ul>
+        </section>
+      </div>
+
+      <footer class="dialog-footer">
+        <a id="dialog-source-link" href="#" target="_blank" rel="noopener noreferrer" class="btn-secondary">檢視上游公告來源</a>
+        <div class="dialog-status-actions">
+          <button type="button" data-dialog-status="open" class="btn-secondary">標為待處理</button>
+          <button type="button" data-dialog-status="acknowledged" class="btn-secondary">標為已知悉</button>
+          <button type="button" data-dialog-status="muted" class="btn-secondary">永久靜音此版本信號</button>
+        </div>
+      </footer>
+    </div>
+  </dialog>
+
+  <dialog id="root-dialog" closedby="any" aria-labelledby="root-dialog-title">
+    <div class="dialog-inner narrow">
+      <header class="dialog-header">
+        <h2 id="root-dialog-title" class="dialog-title">新增本機監控目錄</h2>
+        <form method="dialog">
+          <button type="submit" class="btn-secondary">取消</button>
+        </form>
+      </header>
+      <form id="add-root-form" class="dialog-content form-stack">
+        <label class="form-field">
+          <span>本機資料夾絕對或相對路徑</span>
+          <input type="text" id="root-path-input" name="path" required placeholder="例如 D:\project 或 ./examples/sample-workspace">
+        </label>
+        <label class="form-field">
+          <span>顯示名稱（選填）</span>
+          <input type="text" id="root-label-input" name="label" placeholder="例如 個人主力開發區">
+        </label>
+        <p id="root-form-error" class="error-text" hidden></p>
+        <div class="dialog-footer end">
+          <button type="submit" id="submit-root-btn" class="btn-primary">儲存並立即掃描</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
